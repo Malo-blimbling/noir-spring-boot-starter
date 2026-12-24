@@ -1,0 +1,39 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Noir / Barretenberg build output
+**/circuits/**/target/
+*.gz
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+bin/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets and local settings
+*.env
+.env*
+*.gpg
+*.asc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+settings-local.xml
+
+# Local tooling (IDE extensions, Claude Code)
+.github/modernize/
+.claude/settings.local.json
