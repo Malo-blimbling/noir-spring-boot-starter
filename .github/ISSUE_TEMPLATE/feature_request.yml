@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an idea or a use case
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or French are both welcome. / Anglais ou français, au choix.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do? Who needs it (bank, university, mobile money...)?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
