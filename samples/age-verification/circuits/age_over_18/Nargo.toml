@@ -1,0 +1,6 @@
+[package]
+name = "age_over_18"
+type = "bin"
+authors = ["Noir Spring Boot contributors"]
+
+[dependencies]
