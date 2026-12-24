@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security vulnerabilities must **not** be reported here: see SECURITY.md.
+        Les vulnérabilités de sécurité ne doivent **pas** être signalées ici : voir SECURITY.fr.md.
+
+        English or French are both welcome. / Anglais ou français, au choix.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: A minimal project or code snippet, ideally with the circuit involved.
+    validations:
+      required: true
+  - type: input
+    id: library-version
+    attributes:
+      label: Noir Spring Boot version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Java, Spring Boot, nargo and bb versions, operating system.
+      placeholder: Java 21, Spring Boot 4.2.1, nargo 1.0.0, bb 1.0.0, Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text
