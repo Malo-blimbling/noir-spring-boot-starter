@@ -1,7 +1,7 @@
 # Noir Spring Boot
 
-[![CI](https://github.com/noirspring/noir-spring-boot/actions/workflows/ci.yml/badge.svg)](https://github.com/noirspring/noir-spring-boot/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/noirspring/noir-spring-boot/actions/workflows/codeql.yml/badge.svg)](https://github.com/noirspring/noir-spring-boot/actions/workflows/codeql.yml)
+[![CI](https://github.com/Malo-blimbling/noir-spring-boot-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/Malo-blimbling/noir-spring-boot-starter/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Malo-blimbling/noir-spring-boot-starter/actions/workflows/codeql.yml/badge.svg)](https://github.com/Malo-blimbling/noir-spring-boot-starter/actions/workflows/codeql.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Java](https://img.shields.io/badge/java-17%2B-orange)
 ![Spring Boot](https://img.shields.io/badge/spring%20boot-4.x-brightgreen)
