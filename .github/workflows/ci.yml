@@ -37,8 +37,15 @@ jobs:
           cache: maven
 
       - name: Build and test
+        if: runner.os != 'Windows'
         run: ./mvnw -B -ntp verify
-        shell: bash
+
+      # Native Windows wrapper: Git Bash has no unzip, which makes mvnw fetch the
+      # .tar.gz distribution, whose checksum differs from the pinned .zip one.
+      - name: Build and test (Windows)
+        if: runner.os == 'Windows'
+        run: .\mvnw.cmd -B -ntp verify
+        shell: pwsh
 
   dependency-review:
     name: Dependency review
