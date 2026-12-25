@@ -13,7 +13,8 @@ without ever receiving their birth year.
 The client sends **only the proof**. The server sets the public inputs itself:
 `current_year` (from a UTC clock) and `min_age = 18`. A proof made for another year or a
 lower age is therefore rejected. Backend errors return a generic `503` message; details stay in
-the server logs.
+the server logs. When too many verifications run at once, the API answers `503` with a
+`Retry-After` header.
 
 ## Prerequisites
 

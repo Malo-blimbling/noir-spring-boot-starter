@@ -18,6 +18,15 @@ suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - `noir-spring-boot-autoconfigure` : auto-configuration avec les propriétés `noir.*`, dont
   `noir.limits.max-proof-size` et `noir.limits.max-public-inputs`.
 - `noir-spring-boot-starter`.
+- `noir-core` : limite de processus `bb` simultanés (`VerificationCapacityExceededException` en
+  cas de saturation), `crsPath` pour les serveurs sans accès internet, `BbCliOptions.builder()`,
+  `NoirVerifier.requireValid(...)` avec `InvalidProofException`, `NoirProof.of(preuve, "a", "b")`
+  et `BbCliVerifier.version()`.
+- `noir-spring-boot-autoconfigure` : `noir.bb.crs-path`, `noir.bb.max-concurrent-verifications`,
+  `noir.bb.queue-timeout` et `noir.bb.check-on-startup` ; journalisation au démarrage de la
+  version de `bb` et des circuits ; rapport d'échec au démarrage qui nomme la propriété à
+  corriger ; valeurs par défaut des propriétés affichées dans les IDE.
+- `Automatic-Module-Name` dans chaque jar (`io.github.noirspring.core`, `.autoconfigure`, `.starter`).
 - Application d'exemple de vérification d'âge, avec son circuit Noir.
 - Tests d'intégration qui vérifient de vraies preuves avec nargo 1.0.0 et bb 6.0.0, exécutés en
   CI, et contrôle en CI que la clé de vérification de l'exemple correspond à son circuit.
@@ -27,6 +36,10 @@ suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Sécurité
 
+- Une panne côté serveur (`bb` planté, CRS injoignable, clé de vérification illisible ou
+  malformée) lève `NoirBackendException` au lieu d'être présentée comme une preuve invalide.
+- Au plus `noir.bb.max-concurrent-verifications` processus `bb` tournent en même temps : un
+  afflux de requêtes ne peut pas épuiser le serveur.
 - La longueur des entrées publiques est vérifiée avant leur analyse, et les valeurs signées
   sont rejetées.
 - Le processus `bb` est arrêté si le thread appelant est interrompu, et sa sortie est limitée

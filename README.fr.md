@@ -40,8 +40,8 @@ class AgeController {
     @PostMapping("/verify-age")
     boolean verify(@RequestBody byte[] proof) {
         // Les entrées publiques sont fixées par le serveur, jamais lues dans la requête.
-        List<String> publicInputs = List.of(String.valueOf(Year.now().getValue()), "18");
-        return verifier.isValid("age-over-18", NoirProof.of(proof, publicInputs));
+        String anneeCourante = String.valueOf(Year.now().getValue());
+        return verifier.isValid("age-over-18", NoirProof.of(proof, anneeCourante, "18"));
     }
 }
 ```
@@ -83,6 +83,10 @@ noir:
 | `noir.bb.scheme` | `ultra_honk` | Schéma de preuve passé via `--scheme`. |
 | `noir.bb.timeout` | `30s` | Durée maximale d'une vérification. |
 | `noir.bb.extra-arguments` | – | Arguments ajoutés à `bb verify`. |
+| `noir.bb.crs-path` | – | Dossier de la chaîne de référence (CRS) de Barretenberg, passé via `-c`. Indispensable sur un serveur sans accès internet. |
+| `noir.bb.max-concurrent-verifications` | nombre de processeurs | Nombre maximal de processus `bb` simultanés. |
+| `noir.bb.queue-timeout` | `5s` | Temps d'attente maximal d'une place libre avant rejet. |
+| `noir.bb.check-on-startup` | `true` | Exécute `bb --version` au démarrage et journalise le résultat, ou un avertissement. |
 | `noir.limits.max-proof-size` | `1MB` | Les preuves plus grandes sont rejetées avant vérification. |
 | `noir.limits.max-public-inputs` | `1024` | Nombre maximal d'entrées publiques par preuve. |
 | `noir.circuits.<nom>.verification-key` | – | Emplacement de la clé de vérification du circuit. |
@@ -90,6 +94,55 @@ noir:
 Les noms de circuits doivent utiliser des minuscules, des chiffres et des tirets (`age-over-18`).
 
 Chaque bean (`NoirVerifier`, `CircuitRegistry`, `ProcessRunner`) s'efface si vous définissez le vôtre.
+Votre IDE complète ces propriétés et affiche leurs valeurs par défaut.
+
+Au démarrage, l'application indique si `bb` fonctionne :
+
+```
+Noir proof verification ready: bb 6.0.0 ('bb'), circuits [age-over-18], at most 8 concurrent verifications
+```
+
+Une configuration invalide (clé de vérification absente, dossier CRS inexistant, délai nul…)
+arrête l'application avec un rapport qui nomme la propriété à corriger.
+
+## Gérer les résultats et les erreurs
+
+| Situation | Ce que vous obtenez | Réponse conseillée |
+|---|---|---|
+| Preuve valide | `verify(...).valid() == true` | `200` |
+| Preuve invalide (modifiée, mauvais énoncé, malformée) | `verify(...).valid() == false`, ou `InvalidProofException` avec `requireValid(...)` | `400` / `422` |
+| Entrée publique malformée, preuve hors limites | `IllegalArgumentException` | `400` |
+| Nom de circuit inconnu | `UnknownCircuitException` (liste les circuits déclarés) | `500` : erreur de programmation |
+| Trop de vérifications simultanées | `VerificationCapacityExceededException` | `503` avec `Retry-After` |
+| `bb` absent, planté, trop lent, ou CRS indisponible | `NoirBackendException` | `503` |
+
+Un problème côté serveur n'est jamais présenté comme une preuve invalide.
+`VerificationCapacityExceededException` hérite de `NoirBackendException` : un seul gestionnaire
+peut couvrir les deux.
+
+```java
+VerificationResult result = verifier.requireValid("age-over-18", NoirProof.of(proof, anneeCourante, "18"));
+```
+
+## Serveurs sans accès internet
+
+Lors de sa première vérification, `bb` télécharge quelques mégaoctets de données
+cryptographiques publiques, la chaîne de référence commune (CRS), dans `~/.bb-crs`. Sur un
+serveur sans accès internet, ce téléchargement échoue et les vérifications lèvent
+`NoirBackendException`.
+
+1. Sur une machine connectée, lancez une vérification de chacun de vos circuits (l'exemple ou
+   les tests d'intégration le font), puis copiez `~/.bb-crs` sur le serveur, par exemple dans
+   `/var/lib/noir/bb-crs`.
+2. Indiquez ce dossier à la bibliothèque :
+
+```yaml
+noir:
+  bb:
+    crs-path: /var/lib/noir/bb-crs
+```
+
+Les gros circuits demandent une CRS plus grande : préparez-la avec votre plus gros circuit.
 
 ## Fonctionnement
 
@@ -121,7 +174,9 @@ Une preuve valide n'a de valeur que par les contrôles que le serveur fait autou
 - **Gardez la sortie du backend privée.** `VerificationResult.detail()` contient la sortie
   brute de `bb`, qui peut révéler des chemins de fichiers : journalisez-la, ne la renvoyez pas
   aux clients.
-- **Resserrez les limites.** Ajustez `noir.limits.*` à la taille réelle de vos preuves.
+- **Resserrez les limites.** Ajustez `noir.limits.*` à la taille réelle de vos preuves, et
+  `noir.bb.max-concurrent-verifications` à ce que votre serveur supporte : chaque vérification
+  lance un processus `bb`.
 
 Pour signaler une vulnérabilité, voir [SECURITY.fr.md](SECURITY.fr.md).
 

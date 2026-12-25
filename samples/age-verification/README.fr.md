@@ -14,7 +14,8 @@ utilisateur a au moins 18 ans, sans jamais recevoir son année de naissance.
 Le client envoie **uniquement la preuve**. Le serveur fixe lui-même les entrées publiques :
 `current_year` (lue sur une horloge UTC) et `min_age = 18`. Une preuve faite pour une autre
 année ou pour un âge plus bas est donc rejetée. Les erreurs du backend renvoient un message
-`503` générique ; les détails restent dans les journaux du serveur.
+`503` générique ; les détails restent dans les journaux du serveur. Quand trop de vérifications
+tournent en même temps, l'API répond `503` avec un en-tête `Retry-After`.
 
 ## Prérequis
 

@@ -36,8 +36,8 @@ class AgeController {
     @PostMapping("/verify-age")
     boolean verify(@RequestBody byte[] proof) {
         // Public inputs are decided by the server, never taken from the request.
-        List<String> publicInputs = List.of(String.valueOf(Year.now().getValue()), "18");
-        return verifier.isValid("age-over-18", NoirProof.of(proof, publicInputs));
+        String currentYear = String.valueOf(Year.now().getValue());
+        return verifier.isValid("age-over-18", NoirProof.of(proof, currentYear, "18"));
     }
 }
 ```
@@ -79,6 +79,10 @@ noir:
 | `noir.bb.scheme` | `ultra_honk` | Proving scheme passed as `--scheme`. |
 | `noir.bb.timeout` | `30s` | Maximum duration of a single verification. |
 | `noir.bb.extra-arguments` | – | Additional arguments appended to `bb verify`. |
+| `noir.bb.crs-path` | – | Directory of Barretenberg's reference string (CRS), passed as `-c`. Required on servers without internet access. |
+| `noir.bb.max-concurrent-verifications` | number of processors | Maximum number of `bb` processes running at once. |
+| `noir.bb.queue-timeout` | `5s` | How long a verification waits for a free slot before being rejected. |
+| `noir.bb.check-on-startup` | `true` | Runs `bb --version` at startup and logs the result, or a warning. |
 | `noir.limits.max-proof-size` | `1MB` | Larger proofs are rejected before verification. |
 | `noir.limits.max-public-inputs` | `1024` | Maximum number of public inputs of a proof. |
 | `noir.circuits.<name>.verification-key` | – | Location of the circuit's verification key. |
@@ -86,6 +90,53 @@ noir:
 Circuit names should use lowercase letters, digits and dashes (`age-over-18`).
 
 Every bean (`NoirVerifier`, `CircuitRegistry`, `ProcessRunner`) backs off when you define your own.
+Your IDE autocompletes these properties and shows their defaults.
+
+At startup, the application logs whether `bb` works:
+
+```
+Noir proof verification ready: bb 6.0.0 ('bb'), circuits [age-over-18], at most 8 concurrent verifications
+```
+
+An invalid configuration (missing verification key, nonexistent CRS directory, zero timeout…)
+stops the application with a report naming the property to fix.
+
+## Handling results and errors
+
+| Situation | What you get | Suggested response |
+|---|---|---|
+| Valid proof | `verify(...).valid() == true` | `200` |
+| Invalid proof (tampered, wrong statement, malformed) | `verify(...).valid() == false`, or `InvalidProofException` from `requireValid(...)` | `400` / `422` |
+| Malformed public input, proof over the limits | `IllegalArgumentException` | `400` |
+| Unknown circuit name | `UnknownCircuitException` (lists the registered circuits) | `500`: programming error |
+| Too many verifications at once | `VerificationCapacityExceededException` | `503` with `Retry-After` |
+| `bb` missing, crashed, timed out, or CRS unavailable | `NoirBackendException` | `503` |
+
+A server-side problem is never reported as an invalid proof. `VerificationCapacityExceededException`
+extends `NoirBackendException`, so one handler can cover both.
+
+```java
+VerificationResult result = verifier.requireValid("age-over-18", NoirProof.of(proof, currentYear, "18"));
+```
+
+## Servers without internet access
+
+On its first verification, `bb` downloads a few megabytes of public cryptographic data, the
+common reference string (CRS), into `~/.bb-crs`. On a server without internet access, that
+download fails and verifications raise `NoirBackendException`.
+
+1. On a machine with internet access, run one verification of each of your circuits (the sample
+   or the integration tests do it), then copy `~/.bb-crs` to the server, for example to
+   `/var/lib/noir/bb-crs`.
+2. Point the library to it:
+
+```yaml
+noir:
+  bb:
+    crs-path: /var/lib/noir/bb-crs
+```
+
+Larger circuits need a larger CRS: warm it up with your largest circuit.
 
 ## How it works
 
@@ -116,7 +167,9 @@ A valid proof is only as meaningful as what the server checks around it:
   server-issued challenge (a nonce as a public input) or to the user's session.
 - **Keep backend output private.** `VerificationResult.detail()` holds raw `bb` output, which
   may contain file system paths: log it, do not return it to clients.
-- **Keep limits tight.** Lower `noir.limits.*` to the real size of your proofs.
+- **Keep limits tight.** Lower `noir.limits.*` to the real size of your proofs, and
+  `noir.bb.max-concurrent-verifications` to what your server can afford: each verification
+  runs a `bb` process.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
