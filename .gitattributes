@@ -5,3 +5,5 @@
 
 *.jar binary
 **/vk binary
+**/fixtures/**/proof binary
+**/fixtures/**/public_inputs binary
