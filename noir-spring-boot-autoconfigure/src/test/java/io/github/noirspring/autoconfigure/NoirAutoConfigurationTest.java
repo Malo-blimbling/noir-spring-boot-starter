@@ -6,11 +6,15 @@ import io.github.noirspring.core.NoirProof;
 import io.github.noirspring.core.NoirVerifier;
 import io.github.noirspring.core.ProofLimits;
 import io.github.noirspring.core.VerificationResult;
+import io.github.noirspring.core.bb.BbCliOptions;
 import io.github.noirspring.core.bb.BbCliVerifier;
 import io.github.noirspring.core.circuit.CircuitRegistry;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.diagnostics.FailureAnalysis;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -72,6 +76,65 @@ class NoirAutoConfigurationTest {
     }
 
     @Test
+    void bindsConcurrencyAndCrsOptions(@TempDir Path crs) {
+        contextRunner
+                .withPropertyValues("noir.bb.crs-path=" + crs, "noir.bb.max-concurrent-verifications=3",
+                        "noir.bb.queue-timeout=2s")
+                .run(context -> {
+                    BbCliOptions options = context.getBean(BbCliVerifier.class).options();
+                    assertThat(options.crsPath()).isEqualTo(crs);
+                    assertThat(options.maxConcurrentVerifications()).isEqualTo(3);
+                    assertThat(options.queueTimeout()).isEqualTo(Duration.ofSeconds(2));
+                });
+    }
+
+    @Test
+    void propertyDefaultsMatchCoreDefaults() {
+        NoirProperties properties = new NoirProperties();
+        BbCliOptions defaults = BbCliOptions.defaults();
+
+        assertThat(NoirAutoConfiguration.bbOptions(properties.getBb())).isEqualTo(defaults);
+        assertThat(NoirAutoConfiguration.proofLimits(properties.getLimits())).isEqualTo(ProofLimits.defaults());
+    }
+
+    @Test
+    void failsWithClearReportWhenCrsPathDoesNotExist(@TempDir Path dir) {
+        Path missing = dir.resolve("missing");
+        contextRunner.withPropertyValues("noir.bb.crs-path=" + missing)
+                .run(context -> assertThat(analyze(context.getStartupFailure())).satisfies(analysis -> {
+                    assertThat(analysis.getDescription()).contains("noir.bb.crs-path").contains(missing.toString());
+                    assertThat(analysis.getAction()).contains("~/.bb-crs");
+                }));
+    }
+
+    @Test
+    void failsWithClearReportOnInvalidTimeout() {
+        contextRunner.withPropertyValues("noir.bb.timeout=0s")
+                .run(context -> assertThat(analyze(context.getStartupFailure()).getDescription())
+                        .contains("noir.bb.*").contains("timeout must be positive"));
+    }
+
+    @Test
+    void failsWithClearReportWhenVerificationKeyFileIsMissing() {
+        contextRunner.withPropertyValues("noir.circuits.ghost.verification-key=classpath:circuits/ghost/vk")
+                .run(context -> assertThat(analyze(context.getStartupFailure())).satisfies(analysis -> {
+                    assertThat(analysis.getDescription()).contains("noir.circuits.ghost.verification-key");
+                    assertThat(analysis.getAction()).contains("bb write_vk");
+                }));
+    }
+
+    @Test
+    void registersStartupReporterByDefault() {
+        contextRunner.run(context -> assertThat(context).hasSingleBean(NoirStartupReporter.class));
+    }
+
+    @Test
+    void startupReporterCanBeDisabled() {
+        contextRunner.withPropertyValues("noir.bb.check-on-startup=false")
+                .run(context -> assertThat(context).doesNotHaveBean(NoirStartupReporter.class));
+    }
+
+    @Test
     void failsFastWhenVerificationKeyIsMissing() {
         contextRunner
                 .withPropertyValues("noir.circuits.ghost.verification-key=classpath:circuits/ghost/vk")
@@ -92,7 +155,19 @@ class NoirAutoConfigurationTest {
         contextRunner.withUserConfiguration(CustomVerifierConfiguration.class).run(context -> {
             assertThat(context).hasSingleBean(NoirVerifier.class);
             assertThat(context.getBean(NoirVerifier.class)).isSameAs(CustomVerifierConfiguration.VERIFIER);
+            assertThat(context).doesNotHaveBean(NoirStartupReporter.class);
         });
+    }
+
+    private static FailureAnalysis analyze(Throwable failure) {
+        Throwable cause = failure;
+        while (cause != null && !(cause instanceof NoirConfigurationException)) {
+            cause = cause.getCause();
+        }
+        assertThat(cause).as("NoirConfigurationException in the cause chain of %s", failure).isNotNull();
+        FailureAnalysis analysis = new NoirConfigurationFailureAnalyzer().analyze(failure);
+        assertThat(analysis).isNotNull();
+        return analysis;
     }
 
     @Configuration(proxyBeanMethods = false)
