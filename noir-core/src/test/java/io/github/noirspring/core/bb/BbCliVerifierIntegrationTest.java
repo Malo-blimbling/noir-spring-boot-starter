@@ -1,7 +1,9 @@
 package io.github.noirspring.core.bb;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import io.github.noirspring.core.NoirBackendException;
 import io.github.noirspring.core.NoirProof;
 import io.github.noirspring.core.VerificationResult;
 import io.github.noirspring.core.circuit.CircuitDefinition;
@@ -9,12 +11,14 @@ import io.github.noirspring.core.circuit.InMemoryCircuitRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Verifies real proofs with a real {@code bb} executable. Runs only when the system property
@@ -34,8 +38,8 @@ class BbCliVerifierIntegrationTest {
 
     private final BbCliVerifier verifier = new BbCliVerifier(
             new InMemoryCircuitRegistry(List.of(new CircuitDefinition(CIRCUIT, fixture("vk")))),
-            new BbCliOptions(System.getProperty("noir.it.bb"), BbCliOptions.DEFAULT_SCHEME,
-                    Duration.ofSeconds(120), List.of()),
+            BbCliOptions.builder().executable(System.getProperty("noir.it.bb"))
+                    .timeout(Duration.ofSeconds(120)).build(),
             new DefaultProcessRunner());
 
     @Test
@@ -85,6 +89,37 @@ class BbCliVerifierIntegrationTest {
                 verifier.options(), new DefaultProcessRunner());
 
         assertThat(otherVerifier.isValid(CIRCUIT, NoirProof.of(proof, publicInputs))).isFalse();
+    }
+
+    @Test
+    void rejectsWrongNumberOfPublicInputs() {
+        assertThat(verifier.isValid(CIRCUIT, NoirProof.of(proof, "2026"))).isFalse();
+    }
+
+    @Test
+    void reportsCorruptedVerificationKeyAsBackendError() {
+        BbCliVerifier broken = new BbCliVerifier(
+                new InMemoryCircuitRegistry(List.of(new CircuitDefinition(CIRCUIT, new byte[] { 1, 2, 3 }))),
+                verifier.options(), new DefaultProcessRunner());
+
+        assertThatExceptionOfType(NoirBackendException.class)
+                .isThrownBy(() -> broken.verify(CIRCUIT, NoirProof.of(proof, publicInputs)))
+                .withMessageContaining("invalid VK size");
+    }
+
+    @Test
+    void usesConfiguredCrsDirectory(@TempDir Path crs) {
+        BbCliVerifier withCrs = new BbCliVerifier(
+                new InMemoryCircuitRegistry(List.of(new CircuitDefinition(CIRCUIT, fixture("vk")))),
+                verifier.options().toBuilder().crsPath(crs).build(), new DefaultProcessRunner());
+
+        assertThat(withCrs.isValid(CIRCUIT, NoirProof.of(proof, publicInputs))).isTrue();
+        assertThat(crs.resolve("bn254_g1_compressed.dat")).exists();
+    }
+
+    @Test
+    void reportsBbVersion() {
+        assertThat(verifier.version()).isNotBlank();
     }
 
     private static List<String> decodePublicInputs(byte[] encoded) {

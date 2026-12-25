@@ -8,6 +8,7 @@ import io.github.noirspring.core.NoirBackendException;
 import io.github.noirspring.core.NoirProof;
 import io.github.noirspring.core.ProofLimits;
 import io.github.noirspring.core.UnknownCircuitException;
+import io.github.noirspring.core.VerificationCapacityExceededException;
 import io.github.noirspring.core.VerificationResult;
 import io.github.noirspring.core.bb.ProcessRunner.ProcessResult;
 import io.github.noirspring.core.circuit.CircuitDefinition;
@@ -19,8 +20,15 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BbCliVerifierTest {
 
@@ -55,7 +63,8 @@ class BbCliVerifierTest {
     void passesFilesAndOptionsToBb() {
         List<String> captured = new ArrayList<>();
         List<byte[]> files = new ArrayList<>();
-        BbCliOptions options = new BbCliOptions("/opt/bb", "ultra_honk", Duration.ofSeconds(5), List.of("--verbose"));
+        BbCliOptions options = BbCliOptions.builder().executable("/opt/bb").timeout(Duration.ofSeconds(5))
+                .extraArguments(List.of("--verbose")).build();
         BbCliVerifier verifier = new BbCliVerifier(registry, options, (command, timeout) -> {
             captured.addAll(command);
             assertThat(timeout).isEqualTo(Duration.ofSeconds(5));
@@ -92,6 +101,7 @@ class BbCliVerifierTest {
 
         assertThatExceptionOfType(UnknownCircuitException.class)
                 .isThrownBy(() -> verifier.verify("missing", NoirProof.of(PROOF_BYTES, List.of())))
+                .withMessageContaining("Registered circuits: [age-over-18]")
                 .satisfies(ex -> assertThat(ex.getCircuitName()).isEqualTo("missing"));
     }
 
@@ -148,6 +158,135 @@ class BbCliVerifierTest {
     @Test
     void usesDefaultLimitsUnlessGiven() {
         assertThat(verifier((command, timeout) -> new ProcessResult(0, "")).limits()).isEqualTo(ProofLimits.defaults());
+    }
+
+    @Test
+    void passesCrsPathWhenConfigured() {
+        List<String> captured = new ArrayList<>();
+        BbCliOptions options = BbCliOptions.builder().crsPath(Path.of("/var/lib/bb-crs")).build();
+        BbCliVerifier verifier = new BbCliVerifier(registry, options, (command, timeout) -> {
+            captured.addAll(command);
+            return new ProcessResult(0, "");
+        });
+
+        verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES));
+
+        assertThat(argumentAfter(captured, "-c")).isEqualTo(Path.of("/var/lib/bb-crs").toString());
+    }
+
+    @Test
+    void omitsCrsPathByDefault() {
+        List<String> captured = new ArrayList<>();
+        BbCliVerifier verifier = verifier((command, timeout) -> {
+            captured.addAll(command);
+            return new ProcessResult(0, "");
+        });
+
+        verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES));
+
+        assertThat(captured).doesNotContain("-c");
+    }
+
+    // Outputs captured from bb 6.0.0 for proofs that are invalid: they must stay invalid results.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "UltraVerifier: verification failed at reduction step\nProof verification failed",
+        "Assertion failed: (num_public_inputs == static_cast<size_t>(vk->num_public_inputs))\n"
+                + "  Reason  : OinkVerifier: num_public_inputs mismatch with VK",
+        "UltraHonk proof file size must be a multiple of 32 bytes, got 100" })
+    void invalidProofOutputsYieldInvalidResult(String output) {
+        BbCliVerifier verifier = verifier((command, timeout) -> new ProcessResult(1, output));
+
+        assertThat(verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)).valid()).isFalse();
+    }
+
+    // Outputs captured from bb 6.0.0 for server-side problems: never reported as invalid proofs.
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "HTTP request failed for http://crs.aztec-labs.com/g1_compressed.dat: Could not establish connection",
+        "Unable to open file: /tmp/noir-verify-1/vk (No such file or directory)",
+        "Proof verification failed: invalid VK size. Expected 3680 bytes, got 7" })
+    void serverSideFailuresAreBackendErrors(String output) {
+        BbCliVerifier verifier = verifier((command, timeout) -> new ProcessResult(1, output));
+
+        assertThatExceptionOfType(NoirBackendException.class)
+                .isThrownBy(() -> verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)))
+                .withMessageContaining(output);
+    }
+
+    @Test
+    void crashedProcessIsBackendError() {
+        BbCliVerifier verifier = verifier((command, timeout) -> new ProcessResult(137, "Killed"));
+
+        assertThatExceptionOfType(NoirBackendException.class)
+                .isThrownBy(() -> verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)))
+                .withMessageContaining("exit code 137");
+    }
+
+    @Test
+    void rejectsVerificationWhenAllSlotsStayBusy() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        BbCliOptions options = BbCliOptions.builder().maxConcurrentVerifications(1)
+                .queueTimeout(Duration.ofMillis(100)).build();
+        BbCliVerifier verifier = new BbCliVerifier(registry, options, (command, timeout) -> {
+            running.countDown();
+            release.await(10, TimeUnit.SECONDS);
+            return new ProcessResult(0, "");
+        });
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<VerificationResult> first = executor.submit(
+                    () -> verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)));
+            assertThat(running.await(10, TimeUnit.SECONDS)).isTrue();
+
+            assertThatExceptionOfType(VerificationCapacityExceededException.class)
+                    .isThrownBy(() -> verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)))
+                    .withMessageContaining("slots stayed busy");
+
+            release.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS).valid()).isTrue();
+            assertThat(verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)).valid()).isTrue();
+        }
+        finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void releasesSlotWhenBackendFails() {
+        BbCliOptions options = BbCliOptions.builder().maxConcurrentVerifications(1)
+                .queueTimeout(Duration.ZERO).build();
+        BbCliVerifier verifier = new BbCliVerifier(registry, options, (command, timeout) -> {
+            throw new IOException("boom");
+        });
+
+        for (int i = 0; i < 3; i++) {
+            assertThatExceptionOfType(NoirBackendException.class)
+                    .isThrownBy(() -> verifier.verify("age-over-18", NoirProof.of(PROOF_BYTES)))
+                    .isNotInstanceOf(VerificationCapacityExceededException.class);
+        }
+    }
+
+    @Test
+    void reportsBbVersion() {
+        BbCliVerifier verifier = verifier((command, timeout) -> {
+            assertThat(command).containsExactly("bb", "--version");
+            return new ProcessResult(0, "6.0.0\n");
+        });
+
+        assertThat(verifier.version()).isEqualTo("6.0.0");
+    }
+
+    @Test
+    void versionFailsClearlyWhenBbIsMissing() {
+        BbCliVerifier verifier = verifier((command, timeout) -> {
+            throw new IOException("Cannot run program \"bb\"");
+        });
+
+        assertThatExceptionOfType(NoirBackendException.class).isThrownBy(verifier::version)
+                .withMessageContaining("Could not run 'bb'");
     }
 
     private BbCliVerifier verifier(ProcessRunner runner) {
