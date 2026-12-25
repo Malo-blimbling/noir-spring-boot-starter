@@ -40,6 +40,20 @@ public final class NoirProof {
     }
 
     /**
+     * Creates a proof from public inputs given as arguments, for example
+     * {@code NoirProof.of(proof, "2026", "18")}.
+     *
+     * @param proof the raw proof bytes, as produced by the proving backend
+     * @param publicInputs the public inputs, in circuit order
+     * @return a new immutable proof
+     * @throws IllegalArgumentException if {@code proof} is empty
+     */
+    public static NoirProof of(byte[] proof, String... publicInputs) {
+        Objects.requireNonNull(publicInputs, "publicInputs must not be null");
+        return of(proof, List.of(publicInputs));
+    }
+
+    /**
      * Returns a copy of the raw proof bytes.
      *
      * @return the proof bytes

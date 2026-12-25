@@ -29,4 +29,21 @@ public interface NoirVerifier {
     default boolean isValid(String circuitName, NoirProof proof) {
         return verify(circuitName, proof).valid();
     }
+
+    /**
+     * Verifies a proof and throws if it is invalid. Convenient in web controllers, where an
+     * exception handler can turn {@link InvalidProofException} into a {@code 4xx} response.
+     *
+     * @param circuitName the name of a registered circuit
+     * @param proof the proof to verify
+     * @return the successful verification result
+     * @throws InvalidProofException if the proof is invalid
+     */
+    default VerificationResult requireValid(String circuitName, NoirProof proof) {
+        VerificationResult result = verify(circuitName, proof);
+        if (!result.valid()) {
+            throw new InvalidProofException(result);
+        }
+        return result;
+    }
 }

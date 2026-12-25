@@ -32,6 +32,6 @@ public interface CircuitRegistry {
      * @throws UnknownCircuitException if no circuit is registered under that name
      */
     default CircuitDefinition require(String name) {
-        return find(name).orElseThrow(() -> new UnknownCircuitException(name));
+        return find(name).orElseThrow(() -> new UnknownCircuitException(name, names()));
     }
 }
