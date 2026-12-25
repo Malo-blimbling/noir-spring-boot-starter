@@ -62,7 +62,8 @@ class AgeController {
 
 Le backend par défaut utilise l'outil en ligne de commande `bb` de
 [Barretenberg](https://barretenberg.aztec.network/docs). Installez la version de `bb` utilisée
-pour produire vos preuves et vos clés de vérification.
+pour produire vos preuves et vos clés de vérification. La bibliothèque est testée en CI avec
+**bb 6.0.0** et **nargo 1.0.0**, sur de vraies preuves. `bb` fonctionne sous Linux, macOS et WSL.
 
 ### 3. Déclarer vos circuits
 
@@ -148,8 +149,14 @@ Pour signaler une vulnérabilité, voir [SECURITY.fr.md](SECURITY.fr.md).
 ./mvnw verify
 ```
 
-Nécessite Java 17 ou plus. Le wrapper Maven vérifie l'empreinte SHA-256 de la distribution
-Maven qu'il télécharge.
+Nécessite Java 17 ou plus, avec `JAVA_HOME` défini. Le wrapper Maven vérifie l'empreinte
+SHA-256 de tout ce qu'il télécharge.
+
+Pour vérifier aussi de vraies preuves, installez bb 6.0.0 et lancez :
+
+```bash
+./mvnw verify -Dnoir.it.bb=$(command -v bb)
+```
 
 ## Contribuer
 

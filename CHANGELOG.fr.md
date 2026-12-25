@@ -19,6 +19,9 @@ suit le [Semantic Versioning](https://semver.org/lang/fr/).
   `noir.limits.max-proof-size` et `noir.limits.max-public-inputs`.
 - `noir-spring-boot-starter`.
 - Application d'exemple de vérification d'âge, avec son circuit Noir.
+- Tests d'intégration qui vérifient de vraies preuves avec nargo 1.0.0 et bb 6.0.0, exécutés en
+  CI, et contrôle en CI que la clé de vérification de l'exemple correspond à son circuit.
+- L'exemple fournit la clé de vérification de son circuit et fonctionne sans étape de compilation.
 - Intégration continue sous Linux et Windows, analyse CodeQL, revue des dépendances et
   workflow de publication sur Maven Central.
 
@@ -30,4 +33,7 @@ suit le [Semantic Versioning](https://semver.org/lang/fr/).
   à 64 Kio.
 - L'application d'exemple fixe les entrées publiques côté serveur au lieu de faire confiance au
   client, et ne renvoie pas la sortie du backend aux clients.
-- Le wrapper Maven vérifie l'empreinte SHA-256 de la distribution Maven.
+- Le wrapper Maven vérifie l'empreinte SHA-256 du wrapper et de la distribution Maven, sur
+  toutes les plateformes.
+- La CI télécharge nargo et bb depuis leurs publications officielles et vérifie leurs empreintes
+  SHA-256.

@@ -18,6 +18,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `noir.limits.max-proof-size` and `noir.limits.max-public-inputs`.
 - `noir-spring-boot-starter`.
 - Age verification sample application with its Noir circuit.
+- Integration tests that verify real proofs with nargo 1.0.0 and bb 6.0.0, run in CI, and a CI
+  check that the sample's verification key matches its circuit.
+- The sample ships the verification key of its circuit and runs without a build step.
 - Continuous integration on Linux and Windows, CodeQL analysis, dependency review and a
   release workflow for Maven Central.
 
@@ -28,4 +31,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   at 64 KiB.
 - The sample application sets public inputs on the server instead of trusting the client,
   and does not return backend output to clients.
-- The Maven wrapper verifies the SHA-256 checksum of the Maven distribution.
+- The Maven wrapper verifies the SHA-256 checksums of the wrapper and of the Maven
+  distribution, on every platform.
+- CI downloads nargo and bb from their official releases and checks their SHA-256 digests.

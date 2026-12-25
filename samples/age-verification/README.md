@@ -18,19 +18,25 @@ the server logs.
 ## Prerequisites
 
 - Java 17+
-- [Noir](https://noir-lang.org/docs/getting_started/quick_start) (`nargo`) and
-  Barretenberg (`bb`), in versions compatible with each other
+- Barretenberg **bb 6.0.0** on the `PATH`, and [Noir](https://noir-lang.org/docs/getting_started/quick_start)
+  **nargo 1.0.0** to produce proofs. Both run on Linux, macOS and WSL; `bb` 6 needs glibc 2.39
+  (Ubuntu 24.04 or later).
 
-## 1. Build the circuit and its verification key
+## 1. Verification key
+
+The circuit's verification key is included in
+`src/main/resources/circuits/age-over-18/vk`, generated with nargo 1.0.0 and bb 6.0.0. CI
+checks that it matches the circuit.
+
+If you change the circuit or use another `bb` version, regenerate it:
 
 ```bash
 cd samples/age-verification/circuits/age_over_18
 nargo test
 nargo compile
 bb write_vk --scheme ultra_honk -b target/age_over_18.json -o target
+cp target/vk ../../src/main/resources/circuits/age-over-18/vk
 ```
-
-This writes `target/vk`, which `application.yml` points to.
 
 ## 2. Run the API
 
@@ -47,8 +53,9 @@ For a local test, first set `current_year` in `Prover.toml` to the current year 
 
 ```bash
 cd circuits/age_over_18
+nargo compile
 nargo execute
-bb prove --scheme ultra_honk -b target/age_over_18.json -w target/age_over_18.gz -o target
+bb prove --scheme ultra_honk -b target/age_over_18.json -w target/age_over_18.gz -k ../../src/main/resources/circuits/age-over-18/vk -o target
 
 PROOF=$(base64 -w0 target/proof)
 

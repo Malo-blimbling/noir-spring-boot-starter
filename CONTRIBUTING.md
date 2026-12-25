@@ -14,11 +14,15 @@ or French.
 
 ## Development setup
 
-Requirements: Java 17 or later. Maven is provided through the wrapper.
+Requirements: Java 17 or later, with `JAVA_HOME` set. Maven is provided through the wrapper.
 
 ```bash
-./mvnw verify          # build and run all tests
+./mvnw verify                                  # build and run all tests
+./mvnw verify -Dnoir.it.bb=$(command -v bb)    # also verify real proofs with bb 6.0.0
 ```
+
+The real-proof tests use the fixtures in `noir-core/src/test/resources/fixtures/age_over_18`.
+They run in CI on every change; locally they are skipped unless `noir.it.bb` is set.
 
 Running the sample end to end also requires `nargo` and `bb`; see
 [samples/age-verification](samples/age-verification).

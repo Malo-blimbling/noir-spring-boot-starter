@@ -15,11 +15,16 @@ bienvenues, en anglais ou en français.
 
 ## Environnement de développement
 
-Prérequis : Java 17 ou plus. Maven est fourni par le wrapper.
+Prérequis : Java 17 ou plus, avec `JAVA_HOME` défini. Maven est fourni par le wrapper.
 
 ```bash
-./mvnw verify          # compile et lance tous les tests
+./mvnw verify                                  # compile et lance tous les tests
+./mvnw verify -Dnoir.it.bb=$(command -v bb)    # vérifie aussi de vraies preuves avec bb 6.0.0
 ```
+
+Les tests sur de vraies preuves utilisent les fixtures de
+`noir-core/src/test/resources/fixtures/age_over_18`. Ils tournent en CI à chaque modification ;
+en local, ils sont ignorés tant que `noir.it.bb` n'est pas défini.
 
 Exécuter l'exemple de bout en bout nécessite aussi `nargo` et `bb` ; voir
 [samples/age-verification](samples/age-verification/README.fr.md).

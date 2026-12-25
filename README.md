@@ -58,7 +58,8 @@ class AgeController {
 
 The default backend runs the [Barretenberg](https://barretenberg.aztec.network/docs) `bb`
 command-line tool. Install a `bb` version matching the one used to produce your proofs and
-verification keys.
+verification keys. The library is tested in CI against **bb 6.0.0** and **nargo 1.0.0**, with
+real proofs. `bb` runs on Linux, macOS and WSL.
 
 ### 3. Register your circuits
 
@@ -143,8 +144,14 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 ./mvnw verify
 ```
 
-Requires Java 17 or later. The Maven wrapper checks the SHA-256 checksum of the Maven
-distribution it downloads.
+Requires Java 17 or later, with `JAVA_HOME` set. The Maven wrapper checks the SHA-256
+checksums of everything it downloads.
+
+To also verify real proofs, install bb 6.0.0 and run:
+
+```bash
+./mvnw verify -Dnoir.it.bb=$(command -v bb)
+```
 
 ## Contributing
 

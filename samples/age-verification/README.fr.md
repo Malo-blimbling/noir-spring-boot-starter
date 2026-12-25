@@ -19,19 +19,25 @@ année ou pour un âge plus bas est donc rejetée. Les erreurs du backend renvoi
 ## Prérequis
 
 - Java 17+
-- [Noir](https://noir-lang.org/docs/getting_started/quick_start) (`nargo`) et
-  Barretenberg (`bb`), dans des versions compatibles entre elles
+- Barretenberg **bb 6.0.0** dans le `PATH`, et [Noir](https://noir-lang.org/docs/getting_started/quick_start)
+  **nargo 1.0.0** pour produire des preuves. Les deux fonctionnent sous Linux, macOS et WSL ;
+  `bb` 6 nécessite glibc 2.39 (Ubuntu 24.04 ou plus récent).
 
-## 1. Compiler le circuit et sa clé de vérification
+## 1. Clé de vérification
+
+La clé de vérification du circuit est fournie dans
+`src/main/resources/circuits/age-over-18/vk`, générée avec nargo 1.0.0 et bb 6.0.0. La CI
+vérifie qu'elle correspond au circuit.
+
+Si vous modifiez le circuit ou utilisez une autre version de `bb`, régénérez-la :
 
 ```bash
 cd samples/age-verification/circuits/age_over_18
 nargo test
 nargo compile
 bb write_vk --scheme ultra_honk -b target/age_over_18.json -o target
+cp target/vk ../../src/main/resources/circuits/age-over-18/vk
 ```
-
-Cela produit `target/vk`, référencé par `application.yml`.
 
 ## 2. Lancer l'API
 
@@ -49,8 +55,9 @@ avec NoirJS. Pour un test local, mettez d'abord `current_year` à l'année en co
 
 ```bash
 cd circuits/age_over_18
+nargo compile
 nargo execute
-bb prove --scheme ultra_honk -b target/age_over_18.json -w target/age_over_18.gz -o target
+bb prove --scheme ultra_honk -b target/age_over_18.json -w target/age_over_18.gz -k ../../src/main/resources/circuits/age-over-18/vk -o target
 
 PROOF=$(base64 -w0 target/proof)
 
