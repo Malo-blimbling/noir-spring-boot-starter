@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import io.github.noirspring.core.NoirBackendException;
 import io.github.noirspring.core.NoirProof;
+import io.github.noirspring.core.VerificationCapacityExceededException;
 import io.github.noirspring.core.VerificationResult;
 import io.github.noirspring.samples.age.AgeVerificationController.AgeVerificationRequest;
 import io.github.noirspring.samples.age.AgeVerificationController.AgeVerificationResponse;
@@ -42,6 +43,14 @@ class AgeVerificationControllerTest {
         assertThatIllegalArgumentException().isThrownBy(() -> controller.verify(new AgeVerificationRequest(null)));
         assertThatIllegalArgumentException().isThrownBy(() -> controller.verify(new AgeVerificationRequest(new byte[0])));
         assertThat(received).isEmpty();
+    }
+
+    @Test
+    void overloadAsksClientToRetry() {
+        var response = controller.overloaded(new VerificationCapacityExceededException("all slots busy"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getHeaders().getFirst("Retry-After")).isEqualTo("1");
     }
 
     @Test

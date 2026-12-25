@@ -3,6 +3,7 @@ package io.github.noirspring.samples.age;
 import io.github.noirspring.core.NoirBackendException;
 import io.github.noirspring.core.NoirProof;
 import io.github.noirspring.core.NoirVerifier;
+import io.github.noirspring.core.VerificationCapacityExceededException;
 import io.github.noirspring.core.VerificationResult;
 import java.time.Clock;
 import java.time.Year;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -61,6 +63,14 @@ class AgeVerificationController {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(VerificationCapacityExceededException.class)
+    ResponseEntity<Map<String, String>> overloaded(VerificationCapacityExceededException ex) {
+        log.warn("Proof verification capacity exceeded: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(Map.of("error", "Too many verifications in progress, retry shortly"));
     }
 
     @ExceptionHandler(NoirBackendException.class)
