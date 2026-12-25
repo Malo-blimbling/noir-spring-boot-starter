@@ -14,7 +14,7 @@ sécurité sont traités en priorité.
 ## Signaler une vulnérabilité
 
 **N'ouvrez pas d'issue publique.** Signalez les vulnérabilités en privé, de préférence via les
-[GitHub Security Advisories](https://github.com/Malo-blimbling/noir-spring-boot-starter/security/advisories/new),
+[GitHub Security Advisories](https://github.com/noirspring/noir-spring-boot-starter/security/advisories/new),
 ou par email à **idrissnango@gmail.com** avec `[SECURITY]` dans l'objet.
 
 Merci d'indiquer :

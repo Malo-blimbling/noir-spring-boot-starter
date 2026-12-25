@@ -13,7 +13,7 @@ This library takes part in access-control decisions, so we treat security report
 ## Reporting a vulnerability
 
 **Do not open a public issue.** Report vulnerabilities privately, preferably through
-[GitHub Security Advisories](https://github.com/Malo-blimbling/noir-spring-boot-starter/security/advisories/new),
+[GitHub Security Advisories](https://github.com/noirspring/noir-spring-boot-starter/security/advisories/new),
 or by email to **idrissnango@gmail.com** with `[SECURITY]` in the subject.
 
 Please include:

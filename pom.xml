@@ -11,7 +11,7 @@
 
     <name>Noir Spring Boot Parent</name>
     <description>Zero-knowledge proof verification for Spring Boot, powered by Noir.</description>
-    <url>https://github.com/Malo-blimbling/noir-spring-boot-starter</url>
+    <url>https://github.com/noirspring/noir-spring-boot-starter</url>
     <inceptionYear>2026</inceptionYear>
 
     <licenses>
@@ -26,20 +26,20 @@
         <developer>
             <id>noirspring</id>
             <name>Noir Spring Boot contributors</name>
-            <url>https://github.com/Malo-blimbling/noir-spring-boot-starter/graphs/contributors</url>
+            <url>https://github.com/noirspring/noir-spring-boot-starter/graphs/contributors</url>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/Malo-blimbling/noir-spring-boot-starter.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com/Malo-blimbling/noir-spring-boot-starter.git</developerConnection>
-        <url>https://github.com/Malo-blimbling/noir-spring-boot-starter</url>
+        <connection>scm:git:https://github.com/noirspring/noir-spring-boot-starter.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/noirspring/noir-spring-boot-starter.git</developerConnection>
+        <url>https://github.com/noirspring/noir-spring-boot-starter</url>
         <tag>HEAD</tag>
     </scm>
 
     <issueManagement>
         <system>GitHub Issues</system>
-        <url>https://github.com/Malo-blimbling/noir-spring-boot-starter/issues</url>
+        <url>https://github.com/noirspring/noir-spring-boot-starter/issues</url>
     </issueManagement>
 
     <modules>
